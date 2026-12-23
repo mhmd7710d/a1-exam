@@ -837,6 +837,35 @@ h1 { margin: 0 0 6px; font-size: 25px; line-height: 1.45; font-weight: 700; }
     }
     return false;
   }
+  function normalizeTypedAnswer(value) {
+    var text = String(value == null ? "" : value);
+    if (typeof text.normalize === "function") text = text.normalize("NFC");
+    text = text.replace(/\s+/g, " ").replace(/^\s+|\s+$/g, "").toLowerCase();
+    text = text.replace(/[.,!?;:„“"'’`]+$/g, "").replace(/\s+$/g, "");
+    for (var i = 0; i < UMLAUTS.length; i++) {
+      text = text.split(UMLAUTS[i][0].toLowerCase()).join(UMLAUTS[i][1]);
+    }
+    return text;
+  }
+  function matchesTypedAnswer(input, list) {
+    var given = normalizeTypedAnswer(input);
+    for (var i = 0; i < list.length; i++) {
+      var want = normalizeTypedAnswer(list[i]);
+      if (!want) continue;
+      if (given === want) return true;
+      var at = given.indexOf(want);
+      while (at !== -1) {
+        var before = at === 0 ? "" : given.charAt(at - 1);
+        var afterAt = at + want.length;
+        var after = afterAt >= given.length ? "" : given.charAt(afterAt);
+        var beforeIsWord = before !== "" && /[a-z0-9]/.test(before);
+        var afterIsWord = after !== "" && /[a-z0-9]/.test(after);
+        if (!beforeIsWord && !afterIsWord) return true;
+        at = given.indexOf(want, at + 1);
+      }
+    }
+    return false;
+  }
   function findQ(id) {
     for (var i = 0; i < ALL.length; i++) {
       if (ALL[i].id === id) return ALL[i];
@@ -1175,7 +1204,7 @@ h1 { margin: 0 0 6px; font-size: 25px; line-height: 1.45; font-weight: 700; }
     var value = input ? String(input.value || "") : "";
     value = value.replace(/^\s+/, "").replace(/\s+$/, "");
     if (!value) return;
-    grade(id, matches(value, q.answers, q.strictCase) ? "right" : "wrong", value);
+    grade(id, matchesTypedAnswer(value, q.answers) ? "right" : "wrong", value);
   }
   function gradeOrder(id) {
     var q = findQ(id);
